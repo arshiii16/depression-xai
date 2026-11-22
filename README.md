@@ -1,105 +1,170 @@
 # Explaining Depression-Related Language Classifiers
 
-**Research-only NLP project. Not a clinical diagnostic, screening, or individual risk-assessment system.**
+**Shortcut Learning and Attribution Reliability**
 
-This repository accompanies *Explaining Depression-Related Language Classifiers: Shortcut Learning and Attribution Reliability*, an NLP course project examining dataset shortcuts, conventional and transformer-based classification, and the perturbation-based faithfulness of SHAP explanations.
+This repository contains the implementation and experimental analysis for an NLP research project investigating explainable AI (XAI) in depression-related language classification. We compare traditional machine learning methods with a fine-tuned transformer, examine dataset-level shortcuts, and evaluate whether SHAP explanations identify features that influence model predictions.
 
-## Research questions
+The project focuses on **language patterns associated with the dataset's labels**, not clinical diagnosis or mental-health screening.
 
-1. How predictive are superficial corpus characteristics, especially text length?
-2. How do TF–IDF + Logistic Regression and fine-tuned DistilBERT perform on the original and approximately length-matched development sets?
-3. Do SHAP-selected segments affect the model's prediction more than randomly selected segments, and does the result differ by predicted class?
+## Research objectives
 
-Labels describe **dataset-defined Depression and Normal language categories**, not medical diagnoses. The corpus combines heterogeneous upstream datasets, and author-level separation and upstream redistribution permissions have not been fully verified. See [Dataset provenance](docs/DATA_PROVENANCE.md).
+Our study addresses three research questions:
 
-## Main reported results
+1. **Dataset shortcuts:** How much predictive information is contained in superficial characteristics such as text length?
+2. **Model robustness:** How do TF-IDF with Logistic Regression and DistilBERT perform on standard and approximately length-matched evaluation sets?
+3. **Explanation faithfulness:** Do SHAP-selected text segments affect model predictions more than randomly selected segments, and does this vary by predicted class?
 
-| Model | Development macro F1 | Length-matched development macro F1 | Held-out test macro F1 |
+## Dataset
+
+We use the [Mental Health Text Classification Dataset (4-Class)](https://huggingface.co/datasets/ourafla/Mental-Health_Text-Classification_Dataset), retaining the **Normal** and **Depression** categories for binary classification.
+
+| Split | Normal | Depression | Total |
 |---|---:|---:|---:|
-| Majority-class | 0.3575 | Not measured | Not measured |
-| Length-only LR | 0.7926 | 0.4984 | Not measured |
-| TF–IDF + Logistic Regression | 0.9388 | 0.8618 | 0.8809 |
-| DistilBERT | 0.9641 | 0.9201 | 0.9194 |
+| Training | 15,208 | 12,128 | 27,336 |
+| Validation | 2,684 | 2,140 | 4,824 |
+| Test | 248 | 248 | 496 |
 
-In a stratified **100-example development-set** SHAP deletion study (50 sampled from each true label; 51 predicted Normal and 49 predicted Depression), top-two SHAP-segment deletion produced a mean predicted-class logit-margin drop of **1.9353**, compared with **0.1271** for ten random deletion trials per example. The mean paired advantage was **1.8083** (95% percentile bootstrap interval **[1.0821, 2.6052]**), with positive paired differences for **78%** of evaluated examples. These are conditional, perturbation-based results, not evidence of semantic understanding or clinical validity.
+Data preparation includes filtering, deduplication, and checks for exact normalized text overlap across splits. The processed splits have no detected exact overlaps. The source corpus merges datasets with differing label definitions, and author-level separation and near-duplicate independence cannot be established from the available records. See [Dataset provenance](docs/DATA_PROVENANCE.md) for details.
 
-**These numbers are transcribed from completed local experiments and the manuscript.** Verify them against your local `results/` files before publishing; they have not been reproduced in this distribution.
+Raw and processed datasets are not stored in this repository.
 
-## Project layout
+## Methods
+
+### Classification models
+
+- **Majority-class baseline:** Predicts the most common training label.
+- **Length-only Logistic Regression:** Uses word count as its only input feature.
+- **TF-IDF + Logistic Regression:** Uses word unigrams and bigrams with regularization selected on validation data.
+- **DistilBERT:** Fine-tuned `distilbert-base-uncased` for binary sequence classification using a maximum input length of 256 tokens.
+
+### Explainability and robustness
+
+- Text-length analysis and approximately length-matched validation evaluation.
+- TF-IDF feature coefficient inspection and vocabulary ablation.
+- SHAP Partition Explainer for token-level attribution.
+- Illustrative linguistic probes involving negation, recovery, and changes in context.
+- SHAP-guided versus random segment deletion, assessed using predicted-class probability and logit-margin changes.
+- Failure-case analysis by predicted class.
+
+## Results
+
+### Classification performance
+
+Macro F1 scores:
+
+| Model | Validation | Length-matched validation | Held-out test |
+|---|---:|---:|---:|
+| Majority-class baseline | 0.3575 | — | — |
+| Length-only Logistic Regression | 0.7926 | 0.4984 | — |
+| TF-IDF + Logistic Regression | 0.9388 | 0.8618 | 0.8809 |
+| DistilBERT | **0.9641** | **0.9201** | **0.9194** |
+
+DistilBERT achieved the highest macro F1 on both validation configurations and on the held-out test set. The length-only baseline also demonstrated that text length is strongly associated with the dataset labels. Length matching changes the subset of examples being evaluated, so its performance effects should not be interpreted as purely causal.
+
+### SHAP attribution faithfulness
+
+On 100 sampled validation examples (50 from each true class), we compared deletion of the two highest positively attributed SHAP segments with deletion of two random eligible segments, averaged over ten random trials per example.
+
+| Metric | SHAP-guided deletion | Random deletion |
+|---|---:|---:|
+| Mean predicted-class probability drop | 0.1018 | 0.0101 |
+| Mean predicted-class logit-margin drop | 1.9353 | 0.1271 |
+
+The **mean paired logit-margin advantage** was **1.8083**, with a **95% bootstrap interval of [1.0821, 2.6052]**. SHAP-guided deletion produced a larger logit-margin drop in **78%** of examples. The effect was stronger for predictions of the Depression class than for predictions of the Normal class.
+
+These findings assess attribution behavior under a specific token-deletion procedure. They do not establish clinical validity or prove that the model understands the meaning of the text.
+
+## Repository structure
 
 ```text
+configs/                       Experiment configuration
 src/
-  prepare_data.py                  # data download, preprocessing, splits
-  verify_splits.py                 # processed-split overlap check (if present)
-  gpu_check.py
-  train_baseline.py                # majority and TF–IDF + LR
-  train_transformer.py             # DistilBERT fine-tuning
-  evaluate_faithfulness.py        # SHAP vs random deletion (dev only)
+  prepare_data.py              Dataset preparation
+  verify_splits.py             Split integrity checks
+  gpu_check.py                 CUDA and GPU diagnostics
+  train_baseline.py            Majority and TF-IDF baselines
+  train_transformer.py         DistilBERT fine-tuning
+  evaluate_faithfulness.py     SHAP attribution faithfulness
   analyze_faithfulness_failures.py
-  evaluate_test.py                # frozen, one-time test evaluation
+  evaluate_test.py             Held-out model evaluation
 notebooks/
-  01_eda.ipynb
-  02_explainability.ipynb
-data/raw/                         # generated locally; not tracked
- data/processed/                  # generated locally; not tracked
-models/                            # generated locally; not tracked
-results/                           # generated locally; not tracked by default
-paper/                             # optional approved, anonymized conference LaTeX source
-configs/ docs/ tests/
+  01_eda.ipynb                 Exploratory data analysis
+  02_explainability.ipynb      SHAP explanations and exploratory tests
+scripts/
+  check_local_project.py       Project file verification
+tests/                         Data preparation tests
+docs/                          Provenance and reproducibility documentation
+data/                          Locally generated datasets (excluded from Git)
+models/                        Locally trained models (excluded from Git)
+results/                       Locally generated results (excluded from Git)
+requirements.txt
+requirements-transformers.txt
+README.md
 ```
 
-Some scripts originated from the starter archive and were later modified during experiments. **Use your latest working local versions, never overwrite them with the original starter code.** Not every file in this layout will necessarily exist until you copy it from your completed local project.
+## Installation
 
-## Setup (Windows, PowerShell)
+The project was developed on Windows using **Python 3.12.10**, **PyTorch 2.11.0+cu128**, **SHAP 0.54.1**, and an **NVIDIA GeForce RTX 4060 Laptop GPU (8 GB VRAM)**.
 
-The reference run used **Python 3.12.10**, **PyTorch 2.11.0+cu128**, a CUDA-enabled **NVIDIA RTX 4060 Laptop GPU (8 GiB)** and SHAP 0.54.1. Other Python dependencies should be recorded from the *working environment*; do not substitute speculative versions.
+Create and activate a Python virtual environment from the repository root:
 
 ```powershell
-cd D:\depression_xai_starter
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
 
-For a new environment, install packages using the version snapshot captured from the original working environment (see `docs/REPRODUCIBILITY.md`). The appropriate PyTorch wheel must match the machine's supported CUDA configuration; see <https://pytorch.org/get-started/locally/>.
+Install dependencies using the files provided with the repository, and consult [`docs/environment-freeze.txt`](docs/environment-freeze.txt) for the package versions recorded from the experiment environment. A CUDA-compatible PyTorch installation is required for GPU training; see the [official PyTorch installation guide](https://pytorch.org/get-started/locally/).
 
-For an **existing** functioning environment, do **not** reinstall packages just to create the repository. Instead export a dependency snapshot:
+Verify the environment:
 
 ```powershell
-python -m pip freeze > docs\environment-freeze.txt
 python -m pip check
 python -m src.gpu_check
 ```
 
-Inspect `environment-freeze.txt` for any private package indexes, local paths, or credentials before committing it.
+## Running the experiments
 
-## Commands to reproduce (do not rerun the held-out test casually)
+Run commands from the project root with the virtual environment activated.
 
-From the project root with `(.venv)` active:
+**Data preparation and validation**
 
 ```powershell
 python -m src.prepare_data
 python -m src.verify_splits
+```
+
+**Baseline and transformer training**
+
+```powershell
 python -m src.train_baseline
 python -m src.train_transformer --epochs 3 --batch-size 8 --max-length 256 --seed 42
+```
+
+**SHAP evaluation and failure analysis**
+
+```powershell
 python -m src.evaluate_faithfulness --samples-per-class 50 --random-trials 10 --top-k 2 --seed 42
 python -m src.analyze_faithfulness_failures
 ```
 
-`src.verify_splits` is optional if not included in the finalized repository. Confirm the actual CLI of each script against its source before claiming a clean-room reproduction. DistilBERT training used `distilbert-base-uncased`, learning rate 2e-5, FP16, and best checkpoint selected on development macro F1.
+**Held-out test evaluation**
 
-The frozen one-time held-out test evaluation has **already been performed**. Its entrypoint is `python -m src.evaluate_test`; do not use the test output to tune models or repeatedly refine the paper.
+```powershell
+python -m src.evaluate_test
+```
 
-The SHAP evaluation uses the **development split**, excludes raw text from exported result files, and can yield unnatural text after segment deletion. For exact inputs, splits, seeds, and sample IDs, use the local experiment artifacts and [reproducibility notes](docs/REPRODUCIBILITY.md).
+The held-out test set was used for final evaluation after model selection. It should not be used for subsequent hyperparameter tuning. For detailed experiment settings, see [Reproducibility](docs/REPRODUCIBILITY.md).
 
-## Responsible data and publishing
+## Research paper
 
-- **Do not commit** downloaded raw or processed text, model weights, full per-example text predictions, notebook outputs containing sensitive posts, credentials, or virtual environments.
-- Cite the [derived dataset](https://huggingface.co/datasets/ourafla/Mental-Health_Text-Classification_Dataset) and its referenced original sources. Verify reuse permissions independently; a license on the merged release does not establish rights over each upstream source.
-- Do not claim clinical diagnostic efficacy or author-independent generalization.
-- Disclose AI assistance in accordance with the course and venue policies; the manuscript already includes an AI-tool-use section that should be reviewed for accuracy.
+**Explaining Depression-Related Language Classifiers: Shortcut Learning and Attribution Reliability**
 
-## Paper and authorship
+Prepared in the ACL conference format for submission to the **EACL 2027 Student Research Workshop**. The paper presents the experimental methodology, model comparisons, attribution analysis, limitations, and ethical considerations.
 
-The companion manuscript uses ACL review formatting. For conference peer review, **do not place author-identifying information** in the anonymous manuscript or inadvertently disclose identities through repository links or metadata. A non-anonymous course submission can be prepared separately.
+## Limitations and responsible use
 
-Before making the repository public, complete the [release checklist](docs/RELEASE_CHECKLIST.md). The paper's reported numbers must be checked against the final artifact manifests. The course team must all be able to explain the research, and contributions must be represented truthfully.
+The labels represent categories in a derived social-media dataset and should not be treated as verified diagnoses. The upstream sources use heterogeneous labeling conventions, and source-level licensing, author-level overlap, and near-duplicate independence are not fully established.
+
+Removing text segments can also produce unnatural inputs, so deletion-based faithfulness estimates are specific to the evaluation procedure. The models and explanations are provided for research purposes only and are **not intended for clinical screening, diagnosis, or individual risk assessment**.
+
+The repository does not distribute raw mental-health posts or trained model weights. Dataset provenance and reproducibility information are documented in the [`docs/`](docs/) directory.

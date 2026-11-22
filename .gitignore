@@ -1,0 +1,44 @@
+# Python and editor
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.vscode/
+.idea/
+*.egg-info/
+
+# Private / potentially sensitive user-generated mental-health data
+data/raw/**
+data/processed/**
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+*.csv
+*.parquet
+*.feather
+*.arrow
+
+# Large model artifacts and checkpoints
+models/**
+!models/.gitkeep
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.joblib
+*.pkl
+
+# Local results, potentially containing sample identifiers / sensitive outputs
+results/**
+!results/.gitkeep
+
+# Notebook-generated data and miscellaneous local secrets
+.env
+.env.*
+!.env.example
+*.log
+*.tmp
+.DS_Store
+
+# User may intentionally track safe aggregate manuscript figures under paper/

@@ -1,0 +1,10 @@
+project: explanation_faithfulness_depression_related_language
+candidate_dataset: ourafla/Mental-Health_Text-Classification_Dataset
+labels: {Normal: 0, Depression: 1}
+split_seed: 42
+val_fraction_of_training: 0.15
+primary_metric: macro_f1
+secondary_metrics: [precision, recall, balanced_accuracy, confusion_matrix]
+models: [majority_class, tfidf_logistic_regression, distilbert_base_uncased]
+xai: [logistic_coefficients, shap_token_attribution, top_token_deletion_test]
+limitations: [non_clinical_labels, mixed_data_sources, unavailable_author_ids, potential_source_leakage]

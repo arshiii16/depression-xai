@@ -159,7 +159,9 @@ The held-out test set was used for final evaluation after model selection. It sh
 
 **Explaining Depression-Related Language Classifiers: Shortcut Learning and Attribution Reliability**
 
-Prepared in the ACL conference format for submission to the **EACL 2027 Student Research Workshop**. The paper presents the experimental methodology, model comparisons, attribution analysis, limitations, and ethical considerations.
+Submitted to the **EACL 2027 Student Research Workshop** on December 5, 2026, as an archival short paper.
+
+The paper presents the experimental methodology, model comparisons, attribution analysis, limitations, and ethical considerations.
 
 ## Limitations and responsible use
 
